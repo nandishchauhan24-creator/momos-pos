@@ -1,45 +1,45 @@
-MOMO MTN. POS — Firebase setup
+MOO MOO BUCKS / MOMO MTN — RESTORED POS PACKAGE
 
-This project is preconfigured for Firebase project momo-mtn-9a01c.
-It uses Firebase Authentication anonymous sign-in and Firestore for live orders and product availability.
+CONTENTS
+- index.html, style.css, app.js: existing cashier + kitchen POS interface
+- firestore.rules: Firestore security rules for the three collections used by this POS
 
-HOW TO RUN / UPDATE
+MENU / WORKFLOW
+- Keeps the existing menu categories and menu items in app.js.
+- Keeps Half Plate and Full Plate buttons on each menu item.
+- Keeps cashier, kitchen display, order summary, daily summary, individual stock toggles,
+  and bulk out-of-stock controls.
+- Makhani prices in this build: Veg Full ₹120; Paneer Half ₹100 / Full ₹150;
+  Cheese Corn Full ₹170. Other configured prices remain as in the supplied project.
+
+DEPLOY WEBSITE
 1. Extract this ZIP.
-2. Upload/replace ALL files inside the momo-mtn folder in your GitHub repository (keep index.html, app.js and style.css together).
-3. Keep GitHub Pages enabled (Settings > Pages > deploy from branch > main > /(root)).
-4. In Firebase Console > Authentication > Sign-in method, enable Anonymous.
-5. In Firebase Console > Firestore Database > Rules, replace the rules with the starter rules below and click Publish.
-6. Open the published website on cashier and kitchen devices. Wait for “Live · Synced”.
+2. Open the momo-mtn folder.
+3. Upload the CONTENTS of momo-mtn (index.html, app.js, style.css) to the root of the
+   GitHub Pages repository that serves your /momos-pos/ site. Keep the same paths.
+4. Do not upload the parent folder as an extra nested directory unless your Pages setup
+   expects that structure.
 
-FIRESTORE RULES (STARTER / TESTING ONLY)
+PUBLISH FIRESTORE RULES
+1. Firebase Console → project momo-mtn-9a01c → Firestore Database → Rules.
+2. Replace the rules editor contents with firestore.rules and click Publish.
+3. Firebase Console → Authentication → Sign-in method → enable Anonymous.
+4. Reload the POS. The connection indicator should change to Live · Synced after sign-in
+   and Firestore listeners connect.
 
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /orders/{orderId} {
-      allow read, create, update: if request.auth != null;
-      allow delete: if false;
-    }
-    match /products/{productId} {
-      allow read, create, update: if request.auth != null;
-      allow delete: if false;
-    }
-    match /dailyOrderCounters/{dateKey} {
-      allow read, create, update: if request.auth != null;
-      allow delete: if false;
-    }
-  }
-}
+COLLECTIONS / PERMISSIONS
+- orders: signed-in reads; validated create; status-only transition updates; deletes denied.
+- products: signed-in reads; only available + updatedAt may be written; deletes denied.
+- dailyOrderCounters: signed-in reads; validated create and +1 updates; deletes denied.
+- All other collections/paths are denied.
 
-FEATURES
-- Today's summary counts orders created today using the device's local calendar date. Sales exclude cancelled orders.
-- Daily order numbers start at #1 and increment sequentially, resetting by the cashier device local date. Firestore transactions prevent duplicate numbers when multiple cashier devices place orders together.
-- Kitchen statuses New, Preparing, Ready; New/Preparing orders can also be cancelled.
-- Product availability is shared live through the Firestore “products” collection. Use “Mark Out of Stock” / “Mark Available” below each menu item. Out-of-stock products cannot be added to an order.
-- Half-plate prices remain saved in that cashier browser/device only.
+IMPORTANT SECURITY NOTE
+This app currently signs in anonymously. Firestore's signedIn() check therefore means any
+visitor who can load this public site and complete anonymous sign-in can potentially use the
+same allowed POS operations. These rules prevent unauthenticated access and restrict document
+shapes, but they do NOT distinguish an owner/cashier from a kitchen user or a random visitor.
+For a public-facing deployment, add real staff authentication and role-based rules before
+relying on these rules for sensitive business operations.
 
-SECURITY NOTE
-These starter rules allow any signed-in anonymous user to read and modify orders/products. They are for initial testing only, NOT production security. Before real business use, restrict access to authorized staff and validate order fields/status transitions.
-
-NOTES
-No customer accounts, payment gateway, or printing are included.
+The Firebase web config in app.js identifies the Firebase project; it is not a server secret.
+Never put service-account private keys in this website ZIP.
