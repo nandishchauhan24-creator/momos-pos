@@ -59,11 +59,15 @@
       <div class="section-title menu-heading"><div><span class="kicker">02 / FROM OUR MENU</span><h2>Choose your momos</h2></div><span class="section-note">Half or full plate</span></div>
       <div id="menuGrid" class="menu-grid"></div>
 
-      <details class="half-price-settings">
-        <summary>Set half-plate prices <span>Optional setup · prices can be added later</span></summary>
-        <p>Full-plate prices are already set. Half-plate prices are left blank until you enter them here. These settings are saved on this cashier device.</p>
-        <div id="halfPriceGrid" class="half-price-grid"></div>
-      </details>
+      <section class="bulk-stock-panel">
+        <div class="section-title"><div><span class="kicker">BULK STOCK MANAGEMENT</span><h2>Quick out of stock</h2></div></div>
+        <div id="bulkStock" class="bulk-stock-actions">
+          <button type="button" data-bulk-stock="Veg">Mark All Veg Items Out of Stock</button>
+          <button type="button" data-bulk-stock="Paneer">Mark All Paneer Items Out of Stock</button>
+          <button type="button" data-bulk-stock="Cheese Corn">Mark All Cheese Corn Items Out of Stock</button>
+        </div>
+        <p class="price-note">These buttons affect only the selected flavour. Use each item's own button to mark it available again.</p>
+      </section>
 
       <section class="summary-panel">
         <div class="summary-head"><div><span class="kicker">03 / CHECK BEFORE SENDING</span><h2>Order summary</h2></div><button id="clearCart" class="quiet-button">Clear order ↺</button></div>
@@ -72,7 +76,7 @@
           <div><span class="summary-label">ITEMS</span><strong id="itemCount">0</strong></div>
           <div class="total-block"><span class="summary-label">TOTAL</span><strong id="grandTotal">Price not set</strong></div>
         </div>
-        <p id="priceNote" class="price-note">Half-plate prices can be configured above.</p>
+        <p id="priceNote" class="price-note">Half-plate and full-plate prices are configured in the menu.</p>
         <button id="placeOrder" class="primary-button" disabled>Send order to kitchen <span>→</span></button>
         <p id="orderMessage" class="message" aria-live="polite"></p>
       </section>

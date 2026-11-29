@@ -17,8 +17,7 @@ const firebaseConfig = {
   measurementId: "G-XTL9B7L1H8"
 };
 
-// Full-plate prices supplied by the stall. Half-plate prices are configured
-// from the cashier screen and saved on that device until you decide the rates.
+// Full-plate and half-plate prices are configured in the menu and shared by all cashier devices.
 const MENU = [
   {id:"kurkure-paneer",category:"Kurkure",name:"Paneer Kurkure",fullPrice:100},
   {id:"kurkure-veg",category:"Kurkure",name:"Veg Kurkure",fullPrice:80},
@@ -40,30 +39,36 @@ const MENU = [
   {id:"manchurian-cheese-corn",category:"Gravy – Manchurian Style",name:"Cheese Corn Manchurian Style",fullPrice:200},
   {id:"ragi-veg",category:"Ragi Style",name:"Veg Ragi Style",fullPrice:90},
   {id:"ragi-paneer",category:"Ragi Style",name:"Paneer Ragi Style",fullPrice:100},
-  {id:"ragi-cheese-corn",category:"Ragi Style",name:"Cheese Corn Ragi Style",fullPrice:150}
+  {id:"ragi-cheese-corn",category:"Ragi Style",name:"Cheese Corn Ragi Style",fullPrice:150},
+  {id:"makhani-veg",category:"Makhani",name:"Veg Makhani",fullPrice:120},
+  {id:"makhani-paneer",category:"Makhani",name:"Paneer Makhani",fullPrice:150},
+  {id:"makhani-cheese-corn",category:"Makhani",name:"Cheese Corn Makhani",fullPrice:170}
 ];
+
+const HALF_PRICES = {
+  "steam-veg":40, "steam-paneer":40, "steam-cheese-corn":40,
+  "kurkure-veg":50, "kurkure-paneer":60, "kurkure-cheese-corn":70,
+  "afghani-veg":90, "afghani-paneer":100, "afghani-cheese-corn":130,
+  "malai-veg":90, "malai-paneer":100, "malai-cheese-corn":130,
+  "manchurian-veg":110, "manchurian-paneer":110, "manchurian-cheese-corn":110,
+  "makhani-veg":90, "makhani-paneer":100, "makhani-cheese-corn":130
+};
 
 const $ = id => document.getElementById(id);
 let db=null, orders=[], cart={}, orderType="Dine in", availability={};
-const HALF_PRICE_KEY="momo-mtn-half-prices-v1";
-let halfPrices={};
-try { halfPrices=JSON.parse(localStorage.getItem(HALF_PRICE_KEY)||"{}"); } catch { halfPrices={}; }
 
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 function money(n){return "₹"+Number(n).toFixed(2).replace(/\.00$/,"");}
-function getPrice(item,size){return size==="Full"?item.fullPrice:(halfPrices[item.id]===""||halfPrices[item.id]===undefined?null:Number(halfPrices[item.id]));}
+function getPrice(item,size){return size==="Full"?item.fullPrice:(HALF_PRICES[item.id]===undefined?null:HALF_PRICES[item.id]);}
 function setConnection(s,good=false){$("connection").textContent=s;$("connection").style.color=good?"#477b59":"#8a705a";}
 function message(s,error=false){$("orderMessage").textContent=s;$("orderMessage").style.color=error?"#a33":"#3d8056";}
 function renderMenu(){
   const categories=[...new Set(MENU.map(x=>x.category))];
   $("menuGrid").innerHTML=categories.map(category=>`<section class="menu-category"><h3 class="category-title">${escapeHtml(category)}</h3><div class="category-items">${MENU.filter(x=>x.category===category).map(item=>`
     <article class="menu-card ${availability[item.id]===false?"sold-out":""}"><div class="product-heading"><h3>${escapeHtml(item.name)}</h3><span class="stock-label">${availability[item.id]===false?"OUT OF STOCK":"AVAILABLE"}</span></div><div class="plate-options">
-      <button class="plate" data-add="${item.id}" data-size="Half" ${availability[item.id]===false?"disabled":""}>HALF PLATE<strong>${getPrice(item,"Half")===null?"Set price":"Add · "+money(getPrice(item,"Half"))}</strong></button>
+      <button class="plate" data-add="${item.id}" data-size="Half" ${availability[item.id]===false?"disabled":""}>HALF PLATE<strong>${getPrice(item,"Half")===null?"Price unavailable":"Add · "+money(getPrice(item,"Half"))}</strong></button>
       <button class="plate" data-add="${item.id}" data-size="Full" ${availability[item.id]===false?"disabled":""}>FULL PLATE<strong>${money(item.fullPrice)}</strong></button>
     </div><button class="stock-toggle" data-stock="${item.id}">${availability[item.id]===false?"Mark Available":"Mark Out of Stock"}</button></article>`).join("")}</div></section>`).join("");
-}
-function renderHalfPriceSettings(){
-  $("halfPriceGrid").innerHTML=MENU.map(item=>`<label class="half-price-row"><span>${escapeHtml(item.name)}</span><span class="half-price-input"><b>₹</b><input type="number" min="0" step="1" inputmode="numeric" placeholder="Not set" data-half-price="${item.id}" value="${halfPrices[item.id]??""}"></span></label>`).join("");
 }
 function renderCart(){
   const entries=Object.entries(cart);
@@ -73,14 +78,14 @@ function renderCart(){
   const total=entries.reduce((n,[,x])=>n+(x.unitPrice===null?0:x.unitPrice*x.qty),0);
   $("itemCount").textContent=count;
   $("grandTotal").textContent=missing?"Set half price":"₹"+total.toFixed(2).replace(/\.00$/,"");
-  $("priceNote").textContent=missing?"Enter the missing half-plate price in ‘Set half-plate prices’ before sending this order.":"All item prices included. No printing is enabled.";
+  $("priceNote").textContent=missing?"A price is not configured for one of the selected plate sizes.":"All item prices included. No printing is enabled.";
   $("placeOrder").disabled=!entries.length||missing||!db;
 }
 function addItem(id,size){
   const item=MENU.find(x=>x.id===id);if(!item)return;
   if(availability[id]===false){message(item.name+" is out of stock.",true);return;}
   const key=id+"_"+size,price=getPrice(item,size);
-  if(size==="Half"&&price===null){$("halfPriceSettings").open=true;$("halfPriceGrid").querySelector(`[data-half-price="${id}"]`)?.focus();message("Set the half-plate price first, then add this item.",true);return;}
+  if(price===null){message("This plate-size price is not configured yet.",true);return;}
   if(!cart[key])cart[key]={id,name:item.name,size,qty:0,unitPrice:price};
   cart[key].qty++;renderCart();
 }
@@ -108,6 +113,16 @@ async function toggleStock(id){
   const next=availability[id]===false;
   try{await setDoc(doc(db,"products",id),{available:next,updatedAt:serverTimestamp()},{merge:true});}
   catch(e){console.error(e);message("Stock update failed. Check Firestore rules.",true);}
+}
+async function bulkOutOfStock(flavour){
+  if(!db){message("Firebase connect hone ke baad bulk stock save hoga.",true);return;}
+  const suffix=flavour==="Cheese Corn"?"cheese-corn":flavour.toLowerCase();
+  const items=MENU.filter(item=>item.id.endsWith("-"+suffix));
+  if(!items.length){message("No matching items found.",true);return;}
+  try{
+    await Promise.all(items.map(item=>setDoc(doc(db,"products",item.id),{available:false,updatedAt:serverTimestamp()},{merge:true})));
+    message(`All ${flavour} items marked Out of Stock.`);
+  }catch(e){console.error(e);message(`Could not update all ${flavour} items. Check Firestore rules.`,true);}
 }
 function renderKitchen(){
   const groups={New:$("newOrders"),Preparing:$("preparingOrders"),Ready:$("readyOrders")};
@@ -187,8 +202,8 @@ document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>
 }));
 document.querySelectorAll("[data-order-type]").forEach(btn=>btn.addEventListener("click",()=>{orderType=btn.dataset.orderType;document.querySelectorAll("[data-order-type]").forEach(b=>b.classList.toggle("selected",b===btn));}));
 $("menuGrid").addEventListener("click",e=>{const stock=e.target.closest("[data-stock]");if(stock){toggleStock(stock.dataset.stock);return;}const b=e.target.closest("[data-add]");if(b&&!b.disabled)addItem(b.dataset.add,b.dataset.size);});
+$("bulkStock").addEventListener("click",e=>{const b=e.target.closest("[data-bulk-stock]");if(b)bulkOutOfStock(b.dataset.bulkStock);});
 $("cartItems").addEventListener("click",e=>{const b=e.target.closest("[data-change]");if(b)changeQty(b.dataset.change,Number(b.dataset.delta));});
-$("halfPriceGrid").addEventListener("change",e=>{const input=e.target.closest("[data-half-price]");if(!input)return;const value=input.value.trim();if(value==="")delete halfPrices[input.dataset.halfPrice];else halfPrices[input.dataset.halfPrice]=Number(value);localStorage.setItem(HALF_PRICE_KEY,JSON.stringify(halfPrices));renderMenu();Object.entries(cart).forEach(([key,item])=>{if(item.size==="Half")item.unitPrice=getPrice(MENU.find(m=>m.id===item.id),"Half");});renderCart();});
 $("clearCart").addEventListener("click",()=>{cart={};renderCart();message("");});$("placeOrder").addEventListener("click",placeOrder);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-status]");if(b)changeStatus(b.dataset.status,b.dataset.next);});
-renderMenu();renderHalfPriceSettings();renderCart();renderKitchen();renderTodaySummary();startFirebase();
+renderMenu();renderCart();renderKitchen();renderTodaySummary();startFirebase();
