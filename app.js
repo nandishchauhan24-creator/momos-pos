@@ -114,33 +114,45 @@ function renderSalesHistory(){
       <div class="history-card-top"><div><strong>Order #${escapeHtml(o.orderNumber||"—")}</strong><small>${when} · ${escapeHtml(o.customerName||"Walk-in")} · ${escapeHtml(o.orderType||"")}</small></div>
       <span class="history-status ${String(o.status||"").toLowerCase()}">${escapeHtml(o.status||"Unknown")}</span></div>
       <div class="history-items">${items || "No item details"}</div>
-      <div class="history-card-bottom"><strong>${money(o.total||0)}</strong><button type="button" class="quiet-button" data-print-order="${escapeHtml(o.id)}">Print KOT</button></div>
+      <div class="history-card-bottom"><strong>${money(o.total||0)}</strong><button type="button" class="quiet-button" data-print-order="${escapeHtml(o.id)}">Print Bill</button></div>
     </article>`;
   }).join("") : '<div class="empty-state">No orders found for this date.</div>';
 }
-function printKOT(order, popup){
+function printBill(order, popup){
   const w=popup || window.open("","_blank","width=420,height=700");
   if(!w){message("Print window was blocked. Allow pop-ups for this POS and try again.",true);return;}
-  const lines=(order.items||[]).map(i=>`<tr><td>${escapeHtml(i.name)}<br><small>${escapeHtml(i.size)} plate</small></td><td>${Number(i.qty)||0}</td></tr>`).join("");
+  const lines=(order.items||[]).map(i=>{
+    const qty=Number(i.qty)||0;
+    const rate=Number(i.unitPrice)||0;
+    return `<tr><td>${escapeHtml(i.name)}<br><small>${escapeHtml(i.size)} plate</small></td><td>${qty}</td><td>${money(rate)}</td><td>${money(rate*qty)}</td></tr>`;
+  }).join("");
   const created=order.createdAt?.toDate?order.createdAt.toDate().toLocaleString():"Just now";
+  const totalQty=(order.items||[]).reduce((n,i)=>n+(Number(i.qty)||0),0);
   w.document.open();
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>KOT #${escapeHtml(order.orderNumber||"")}</title>
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Bill #${escapeHtml(order.orderNumber||"")}</title>
     <style>
       @page{size:80mm auto;margin:3mm}
-      *{box-sizing:border-box}body{font:14px/1.35 Arial,sans-serif;color:#000;width:72mm;margin:0 auto}
+      *{box-sizing:border-box}body{font:13px/1.35 Arial,sans-serif;color:#000;width:72mm;margin:0 auto}
       h1{text-align:center;font-size:20px;margin:0 0 3px}h2{text-align:center;font-size:15px;margin:0 0 8px}
       .rule{border-top:1px dashed #000;margin:7px 0}p{margin:3px 0;font-size:12px}
-      table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:5px 0;vertical-align:top}
-      td:last-child{text-align:right;font-weight:bold;width:25px}small{font-size:11px}
-      .foot{text-align:center;margin-top:10px;font-weight:bold}
+      table{width:100%;border-collapse:collapse;margin-top:8px;font-size:11px}
+      th{text-align:left;border-bottom:1px solid #000;padding:5px 2px}
+      td{padding:6px 2px;vertical-align:top;border-bottom:1px dotted #bbb}
+      th:nth-child(n+2),td:nth-child(n+2){text-align:right}
+      small{font-size:10px}.totals{display:flex;justify-content:space-between;font-weight:bold;font-size:16px;margin-top:9px}
+      .foot{text-align:center;margin-top:12px;font-weight:bold;font-size:12px}
     </style></head><body>
-    <h1>MOO MOO BUCKS</h1><h2>KITCHEN ORDER TICKET</h2><div class="rule"></div>
-    <p><b>ORDER #:</b> ${escapeHtml(order.orderNumber||"—")}</p>
+    <h1>MOO MOO BUCKS</h1><h2>RECEIPT / CUSTOMER BILL</h2><div class="rule"></div>
+    <p><b>BILL NO:</b> ${escapeHtml(order.orderNumber||"—")}</p>
     <p><b>Customer:</b> ${escapeHtml(order.customerName||"Walk-in")}</p>
-    <p><b>Type:</b> ${escapeHtml(order.orderType||"")}</p><p><b>Time:</b> ${escapeHtml(created)}</p>
-    <div class="rule"></div><table>${lines}</table><div class="rule"></div>
-    <p><b>Items:</b> ${(order.items||[]).reduce((n,i)=>n+(Number(i.qty)||0),0)}</p>
-    <p><b>Total:</b> ${money(order.total||0)}</p><div class="foot">PLEASE PREPARE</div>
+    <p><b>Order type:</b> ${escapeHtml(order.orderType||"")}</p>
+    <p><b>Date &amp; time:</b> ${escapeHtml(created)}</p>
+    <div class="rule"></div>
+    <table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>${lines}</tbody></table>
+    <div class="rule"></div>
+    <p><b>Total quantity:</b> ${totalQty}</p>
+    <div class="totals"><span>GRAND TOTAL</span><span>${money(order.total||0)}</span></div>
+    <div class="rule"></div><div class="foot">THANK YOU! PLEASE VISIT AGAIN.</div>
     <script>window.onload=()=>{window.focus();window.print();};window.onafterprint=()=>window.close();<\/script>
     </body></html>`);
   w.document.close();
@@ -220,7 +232,7 @@ async function placeOrder(){
     });
     const savedOrder={orderNumber:String(orderNumber),dateKey,customerName:$("customerName").value.trim()||"Walk-in",orderType,items:items.map(i=>({...i})),total,status:"New",createdAt:{toDate:()=>new Date()}};
     cart={};$("customerName").value="";renderCart();message(`Order #${orderNumber} sent to kitchen.`);
-    printKOT(savedOrder,kotWindow);
+    printBill(savedOrder,kotWindow);
   }catch(e){if(kotWindow)kotWindow.close();console.error(e);message("Could not send order. Check Firebase setup and internet.",true);}
   finally{renderCart();}
 }
@@ -267,7 +279,7 @@ $("historyOrders").addEventListener("click",e=>{
   const b=e.target.closest("[data-print-order]");
   if(!b)return;
   const order=orders.find(o=>o.id===b.dataset.printOrder);
-  if(order)printKOT(order);
+  if(order)printBill(order);
 });
 document.querySelectorAll("[data-order-type]").forEach(btn=>btn.addEventListener("click",()=>{orderType=btn.dataset.orderType;document.querySelectorAll("[data-order-type]").forEach(b=>b.classList.toggle("selected",b===btn));}));
 $("menuGrid").addEventListener("click",e=>{const stock=e.target.closest("[data-stock]");if(stock){toggleStock(stock.dataset.stock);return;}const b=e.target.closest("[data-add]");if(b&&!b.disabled)addItem(b.dataset.add,b.dataset.size);});
