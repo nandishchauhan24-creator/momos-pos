@@ -74,3 +74,11 @@ footer{display:flex;align-items:center;gap:10px;justify-content:center;color:#89
 .history-card-bottom>strong{font-size:18px;color:#263b34}
 .history-summary{margin-top:16px}
 @media(max-width:600px){.history-toolbar{align-items:stretch}.history-toolbar input{flex:1;min-width:150px}.history-card{padding:14px}.history-card-top{align-items:flex-start}}
+
+/* Keep price text readable on devices whose fallback font has a broken rupee glyph. */
+.plate strong,.total-block strong,.order-total,.history-card-bottom>strong{
+  font-family:'DM Sans',Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:.02em;
+}
+.plate strong{white-space:normal;overflow-wrap:anywhere}

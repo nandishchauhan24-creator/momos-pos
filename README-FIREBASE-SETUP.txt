@@ -7,8 +7,8 @@ CONTENTS
 MENU / WORKFLOW
 - Keeps the existing menu categories and menu items in app.js.
 - Keeps Half Plate and Full Plate buttons on each menu item.
-- Adds Previous Sales with date filtering, totals, cancelled-order count, and bill reprint.
-- Opens a formatted 80 mm customer bill print page automatically after a successful order.
+- Adds Previous Sales with date filtering, totals, cancelled-order count, and .
+- Opens a formatted 80 mm  automatically after a successful order.
 - Keeps cashier, kitchen display, order summary, daily summary, individual stock toggles,
   and bulk out-of-stock controls.
 - Makhani prices in this build: Veg Full ₹120; Paneer Half ₹100 / Full ₹150;
@@ -48,7 +48,7 @@ Never put service-account private keys in this website ZIP.
 
 
 BILL / BLUETOOTH THERMAL PRINTER NOTE
-- After an order is saved, the POS opens the customer bill print page and invokes the browser print
+- After an order is saved, the POS opens the  and invokes the browser print
   dialog. Select the paired Bluetooth thermal printer in Android/Chrome's print service.
 - A normal website cannot silently choose a Bluetooth printer or guarantee a no-dialog
   ESC/POS print. The printer's driver/service must expose it to Android printing.
