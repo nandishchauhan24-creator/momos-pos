@@ -78,7 +78,7 @@ function renderCart(){
   const total=entries.reduce((n,[,x])=>n+(x.unitPrice===null?0:x.unitPrice*x.qty),0);
   $("itemCount").textContent=count;
   $("grandTotal").textContent=missing?"Set half price":"₹"+total.toFixed(2).replace(/\.00$/,"");
-  $("priceNote").textContent=missing?"A price is not configured for one of the selected plate sizes.":"All item prices included. No printing is enabled.";
+  $("priceNote").textContent=missing?"A price is not configured for one of the selected plate sizes.":"All item prices included.";
   $("placeOrder").disabled=!entries.length||missing||!db;
 }
 function addItem(id,size){
@@ -90,6 +90,61 @@ function addItem(id,size){
   cart[key].qty++;renderCart();
 }
 function changeQty(key,delta){if(!cart[key])return;cart[key].qty+=delta;if(cart[key].qty<=0)delete cart[key];renderCart();}
+function orderDate(o){
+  return o.createdAt?.toDate ? o.createdAt.toDate() : null;
+}
+function dateKeyLocal(d){
+  return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+}
+function renderSalesHistory(){
+  const selected=$("historyDate")?.value || "";
+  const shown=orders.filter(o=>{
+    const d=orderDate(o);
+    return !selected || (d && dateKeyLocal(d)===selected);
+  });
+  const active=shown.filter(o=>o.status!=="Cancelled");
+  $("historyCount").textContent=shown.length;
+  $("historySales").textContent=money(active.reduce((n,o)=>n+Number(o.total||0),0));
+  $("historyCancelled").textContent=shown.filter(o=>o.status==="Cancelled").length;
+  $("historyOrders").innerHTML=shown.length ? shown.map(o=>{
+    const d=orderDate(o);
+    const when=d?d.toLocaleString([],{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"Time unavailable";
+    const items=(o.items||[]).map(i=>`${escapeHtml(i.name)} · ${escapeHtml(i.size)} × ${Number(i.qty)||0}`).join("<br>");
+    return `<article class="history-card">
+      <div class="history-card-top"><div><strong>Order #${escapeHtml(o.orderNumber||"—")}</strong><small>${when} · ${escapeHtml(o.customerName||"Walk-in")} · ${escapeHtml(o.orderType||"")}</small></div>
+      <span class="history-status ${String(o.status||"").toLowerCase()}">${escapeHtml(o.status||"Unknown")}</span></div>
+      <div class="history-items">${items || "No item details"}</div>
+      <div class="history-card-bottom"><strong>${money(o.total||0)}</strong><button type="button" class="quiet-button" data-print-order="${escapeHtml(o.id)}">Print KOT</button></div>
+    </article>`;
+  }).join("") : '<div class="empty-state">No orders found for this date.</div>';
+}
+function printKOT(order, popup){
+  const w=popup || window.open("","_blank","width=420,height=700");
+  if(!w){message("Print window was blocked. Allow pop-ups for this POS and try again.",true);return;}
+  const lines=(order.items||[]).map(i=>`<tr><td>${escapeHtml(i.name)}<br><small>${escapeHtml(i.size)} plate</small></td><td>${Number(i.qty)||0}</td></tr>`).join("");
+  const created=order.createdAt?.toDate?order.createdAt.toDate().toLocaleString():"Just now";
+  w.document.open();
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>KOT #${escapeHtml(order.orderNumber||"")}</title>
+    <style>
+      @page{size:80mm auto;margin:3mm}
+      *{box-sizing:border-box}body{font:14px/1.35 Arial,sans-serif;color:#000;width:72mm;margin:0 auto}
+      h1{text-align:center;font-size:20px;margin:0 0 3px}h2{text-align:center;font-size:15px;margin:0 0 8px}
+      .rule{border-top:1px dashed #000;margin:7px 0}p{margin:3px 0;font-size:12px}
+      table{width:100%;border-collapse:collapse;margin-top:8px}td{padding:5px 0;vertical-align:top}
+      td:last-child{text-align:right;font-weight:bold;width:25px}small{font-size:11px}
+      .foot{text-align:center;margin-top:10px;font-weight:bold}
+    </style></head><body>
+    <h1>MOO MOO BUCKS</h1><h2>KITCHEN ORDER TICKET</h2><div class="rule"></div>
+    <p><b>ORDER #:</b> ${escapeHtml(order.orderNumber||"—")}</p>
+    <p><b>Customer:</b> ${escapeHtml(order.customerName||"Walk-in")}</p>
+    <p><b>Type:</b> ${escapeHtml(order.orderType||"")}</p><p><b>Time:</b> ${escapeHtml(created)}</p>
+    <div class="rule"></div><table>${lines}</table><div class="rule"></div>
+    <p><b>Items:</b> ${(order.items||[]).reduce((n,i)=>n+(Number(i.qty)||0),0)}</p>
+    <p><b>Total:</b> ${money(order.total||0)}</p><div class="foot">PLEASE PREPARE</div>
+    <script>window.onload=()=>{window.focus();window.print();};window.onafterprint=()=>window.close();<\/script>
+    </body></html>`);
+  w.document.close();
+}
 function renderTodaySummary(){
   const now=new Date();
   const today=orders.filter(o=>{
@@ -145,6 +200,9 @@ async function placeOrder(){
   if(!db){message("Firebase is not connected. Follow the setup guide in README.",true);return;}
   if(items.some(i=>i.unitPrice===null)){message("Set all half-plate prices before sending.",true);return;}
   $("placeOrder").disabled=true;
+  // Open the print context directly inside the user's click gesture so browsers
+  // are less likely to block it after the Firebase transaction completes.
+  const kotWindow=window.open("","_blank","width=420,height=700");
   try{
     // Local calendar date; Firestore transaction prevents duplicate numbers
     // when multiple cashier devices place orders at the same time.
@@ -160,8 +218,10 @@ async function placeOrder(){
       transaction.set(counterRef,{dateKey,lastNumber:orderNumber,updatedAt:serverTimestamp()});
       transaction.set(orderRef,{orderNumber:String(orderNumber),dateKey,customerName:$("customerName").value.trim()||"Walk-in",orderType,items,total,status:"New",createdAt:serverTimestamp()});
     });
+    const savedOrder={orderNumber:String(orderNumber),dateKey,customerName:$("customerName").value.trim()||"Walk-in",orderType,items:items.map(i=>({...i})),total,status:"New",createdAt:{toDate:()=>new Date()}};
     cart={};$("customerName").value="";renderCart();message(`Order #${orderNumber} sent to kitchen.`);
-  }catch(e){console.error(e);message("Could not send order. Check Firebase setup and internet.",true);}
+    printKOT(savedOrder,kotWindow);
+  }catch(e){if(kotWindow)kotWindow.close();console.error(e);message("Could not send order. Check Firebase setup and internet.",true);}
   finally{renderCart();}
 }
 async function changeStatus(id,status){try{await updateDoc(doc(db,"orders",id),{status});}catch(e){console.error(e);alert("Status update failed. Check internet and Firebase rules.");}}
@@ -179,7 +239,7 @@ async function startFirebase(){
     onSnapshot(query(collection(db,"orders"),orderBy("createdAt","desc")),snap=>{
       orders=snap.docs.map(d=>({id:d.id,...d.data()}));
       setConnection("Live · Synced",true);
-      renderKitchen();renderCart();renderTodaySummary();
+      renderKitchen();renderCart();renderTodaySummary();renderSalesHistory();
     },e=>{
       console.error(e);setConnection("Database connection error");
       message("Firestore access failed. Check that the published rules allow signed-in users.",true);
@@ -198,8 +258,17 @@ async function startFirebase(){
 
 document.querySelectorAll(".tab").forEach(btn=>btn.addEventListener("click",()=>{
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b===btn));
-  $("cashierView").classList.toggle("hidden",btn.dataset.view!=="cashier");$("kitchenView").classList.toggle("hidden",btn.dataset.view!=="kitchen");
+  ["cashier","kitchen","history"].forEach(view=>$(`${view}View`).classList.toggle("hidden",btn.dataset.view!==view));
+  if(btn.dataset.view==="history")renderSalesHistory();
 }));
+$("historyDate").addEventListener("change",renderSalesHistory);
+$("clearHistoryDate").addEventListener("click",()=>{$("historyDate").value="";renderSalesHistory();});
+$("historyOrders").addEventListener("click",e=>{
+  const b=e.target.closest("[data-print-order]");
+  if(!b)return;
+  const order=orders.find(o=>o.id===b.dataset.printOrder);
+  if(order)printKOT(order);
+});
 document.querySelectorAll("[data-order-type]").forEach(btn=>btn.addEventListener("click",()=>{orderType=btn.dataset.orderType;document.querySelectorAll("[data-order-type]").forEach(b=>b.classList.toggle("selected",b===btn));}));
 $("menuGrid").addEventListener("click",e=>{const stock=e.target.closest("[data-stock]");if(stock){toggleStock(stock.dataset.stock);return;}const b=e.target.closest("[data-add]");if(b&&!b.disabled)addItem(b.dataset.add,b.dataset.size);});
 $("bulkStock").addEventListener("click",e=>{const b=e.target.closest("[data-bulk-stock]");if(b)bulkOutOfStock(b.dataset.bulkStock);});

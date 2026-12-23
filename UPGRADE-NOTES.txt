@@ -1,0 +1,17 @@
+MOO MOO BUCKS POS UPGRADE
+
+Included:
+1. Previous Sales tab with date filter, order count, net sales, cancelled count and KOT reprint.
+2. KOT print page automatically invoked after a successful order.
+3. Existing menu, stock controls, cashier/kitchen workflow and Firebase collection schema retained.
+
+Firebase:
+- The Firestore schema/collections did not change, so the supplied firestore.rules are retained.
+- Publish momo-mtn/firestore.rules (same content as the root firestore.rules).
+- Anonymous Authentication must remain enabled as in the original setup guide.
+
+Important Bluetooth printer limitation:
+- A website can open the KOT and invoke Android/Chrome's print dialog, but it cannot silently
+  select a Bluetooth printer or guarantee raw ESC/POS cutter commands.
+- Pair the printer with Android, select it in the print service, and enable Auto Cut in the
+  printer/driver utility if supported. The current KOT page is set to 80 mm paper.

@@ -33,6 +33,7 @@
     <nav class="tabs" aria-label="POS views">
       <button class="tab active" data-view="cashier">◈ &nbsp; Cashier desk</button>
       <button class="tab" data-view="kitchen">♨ &nbsp; Kitchen display</button>
+      <button class="tab" data-view="history">▤ &nbsp; Previous sales</button>
     </nav>
 
     <section id="cashierView" class="view">
@@ -89,6 +90,22 @@
         <div class="kitchen-column"><h3><span class="status-dot preparing"></span> Preparing <small id="preparingCount">0</small></h3><div id="preparingOrders" class="order-list"></div></div>
         <div class="kitchen-column"><h3><span class="status-dot ready"></span> Ready <small id="readyCount">0</small></h3><div id="readyOrders" class="order-list"></div></div>
       </div>
+    </section>
+    <section id="historyView" class="view hidden">
+      <div class="section-title"><div><span class="kicker">PAST ORDERS</span><h2>Sales history</h2><p class="subline">Orders saved in Firebase. Choose a date or view all orders.</p></div></div>
+      <section class="today-panel history-summary">
+        <div class="today-stats">
+          <div class="today-stat"><small>ORDERS SHOWN</small><strong id="historyCount">0</strong></div>
+          <div class="today-stat"><small>NET SALES</small><strong id="historySales">₹0</strong></div>
+          <div class="today-stat"><small>CANCELLED</small><strong id="historyCancelled">0</strong></div>
+        </div>
+      </section>
+      <div class="history-toolbar">
+        <label for="historyDate">FILTER BY DATE</label>
+        <input type="date" id="historyDate">
+        <button type="button" id="clearHistoryDate" class="quiet-button">Show all dates</button>
+      </div>
+      <div id="historyOrders" class="history-orders"><p class="empty-copy">Loading previous sales…</p></div>
     </section>
     <footer><span>✦</span> MOO MOO BUCKS <span class="footer-line"></span> Software made and powered by Nandish</footer>
   </main>
